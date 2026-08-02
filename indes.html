@@ -1,0 +1,382 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SYSTEM ACCESS // TERMINAL</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+
+  :root{
+    --green: #39ff6a;
+    --green-dim: #0f5c25;
+    --amber: #ffb000;
+    --red: #ff2b2b;
+    --bg: #020604;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html,body{
+    margin:0; padding:0; height:100%; background:var(--bg);
+    font-family:'Share Tech Mono', monospace; overflow:hidden;
+  }
+
+  canvas#matrix{
+    position:fixed; inset:0; z-index:0; opacity:.55;
+  }
+
+  .scanlines{
+    position:fixed; inset:0; z-index:5; pointer-events:none;
+    background:repeating-linear-gradient(
+      to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px,
+      rgba(0,0,0,.18) 3px, rgba(0,0,0,0) 4px
+    );
+    mix-blend-mode:overlay;
+  }
+  .vignette{
+    position:fixed; inset:0; z-index:6; pointer-events:none;
+    box-shadow: inset 0 0 180px 60px rgba(0,0,0,.85);
+  }
+  .flicker{
+    position:fixed; inset:0; z-index:7; pointer-events:none;
+    background:var(--green); opacity:0;
+    animation:flick 7s infinite;
+  }
+  @keyframes flick{
+    0%,96%,100%{opacity:0}
+    97%{opacity:.02}
+    98%{opacity:0}
+    98.5%{opacity:.04}
+  }
+
+  .wrap{
+    position:relative; z-index:10; height:100vh;
+    display:flex; align-items:center; justify-content:center;
+    padding:24px;
+  }
+
+  .terminal{
+    width:min(880px, 94vw);
+    height:min(640px, 88vh);
+    background:rgba(2,10,4,.86);
+    border:1px solid var(--green-dim);
+    border-radius:10px;
+    box-shadow:0 0 0 1px rgba(57,255,106,.08), 0 0 60px rgba(57,255,106,.18), 0 30px 80px rgba(0,0,0,.7);
+    display:flex; flex-direction:column;
+    backdrop-filter: blur(1px);
+  }
+
+  .titlebar{
+    display:flex; align-items:center; gap:8px;
+    padding:10px 14px;
+    border-bottom:1px solid var(--green-dim);
+    color:var(--green);
+    font-family:'VT323', monospace; font-size:18px; letter-spacing:2px;
+  }
+  .dot{ width:11px; height:11px; border-radius:50%; }
+  .dot.r{ background:#ff5f56; } .dot.y{ background:#ffbd2e; } .dot.g{ background:#27c93f; }
+  .titlebar span.name{ margin-left:10px; opacity:.85; }
+  .titlebar .clock{ margin-left:auto; opacity:.6; font-size:15px; }
+
+  .screen{
+    flex:1; padding:18px 20px; overflow-y:auto;
+    color:var(--green); text-shadow:0 0 6px rgba(57,255,106,.55);
+    font-size:15px; line-height:1.55;
+  }
+  .screen::-webkit-scrollbar{ width:0; }
+
+  .line{ white-space:pre-wrap; word-break:break-word; opacity:0; animation:fadein .15s forwards; }
+  @keyframes fadein{ to{ opacity:1; } }
+
+  .dim{ color:#1f8f45; }
+  .amber{ color:var(--amber); text-shadow:0 0 6px rgba(255,176,0,.5); }
+  .red{ color:var(--red); text-shadow:0 0 8px rgba(255,43,43,.6); }
+  .bold{ font-weight:bold; }
+
+  .bar-row{ display:flex; align-items:center; gap:10px; }
+  .bar-track{
+    flex:1; height:12px; background:#04150a; border:1px solid var(--green-dim);
+    border-radius:2px; overflow:hidden;
+  }
+  .bar-fill{
+    height:100%; width:0%; background:linear-gradient(90deg, var(--green-dim), var(--green));
+    box-shadow:0 0 10px rgba(57,255,106,.7);
+  }
+  .pct{ width:46px; text-align:right; font-family:'VT323',monospace; font-size:18px; }
+
+  .cursor{ display:inline-block; width:9px; height:16px; background:var(--green); vertical-align:middle; animation:blink 1s steps(1) infinite; box-shadow:0 0 8px var(--green); }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  .start-screen{
+    position:absolute; inset:0; z-index:20; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:22px; text-align:center; padding:20px;
+  }
+  .glitch-title{
+    font-family:'VT323', monospace; font-size:min(11vw, 74px); color:var(--green);
+    text-shadow:0 0 18px rgba(57,255,106,.7);
+    letter-spacing:4px; position:relative;
+  }
+  .glitch-title::before, .glitch-title::after{
+    content:'ROOTKIT ACCESS'; position:absolute; left:0; top:0; width:100%;
+    clip-path: inset(0 0 0 0);
+  }
+  .glitch-title::before{ color:var(--red); animation:g1 2.6s infinite linear alternate-reverse; opacity:.7; }
+  .glitch-title::after{ color:var(--amber); animation:g2 3.1s infinite linear alternate-reverse; opacity:.6; }
+  @keyframes g1{ 0%{clip-path:inset(10% 0 60% 0); transform:translate(-2px,-1px);} 50%{clip-path:inset(60% 0 5% 0); transform:translate(2px,1px);} 100%{clip-path:inset(30% 0 40% 0); transform:translate(-1px,2px);} }
+  @keyframes g2{ 0%{clip-path:inset(70% 0 5% 0); transform:translate(2px,0);} 50%{clip-path:inset(5% 0 70% 0); transform:translate(-2px,1px);} 100%{clip-path:inset(40% 0 30% 0); transform:translate(1px,-2px);} }
+
+  .subtitle{ color:var(--green-dim); font-size:15px; letter-spacing:1px; max-width:520px; }
+
+  input#targetName{
+    background:#04150a; border:1px solid var(--green-dim); color:var(--green);
+    font-family:'Share Tech Mono',monospace; font-size:16px; padding:12px 14px;
+    border-radius:4px; width:min(360px, 80vw); text-align:center; outline:none;
+    letter-spacing:1px;
+  }
+  input#targetName:focus{ border-color:var(--green); box-shadow:0 0 12px rgba(57,255,106,.4); }
+  input#targetName::placeholder{ color:#1f8f45; }
+
+  button#launchBtn{
+    background:transparent; border:2px solid var(--green); color:var(--green);
+    font-family:'VT323', monospace; font-size:26px; letter-spacing:3px;
+    padding:12px 34px; border-radius:4px; cursor:pointer;
+    box-shadow:0 0 18px rgba(57,255,106,.25);
+    transition:transform .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  button#launchBtn:hover{ background:rgba(57,255,106,.1); box-shadow:0 0 30px rgba(57,255,106,.55); transform:translateY(-1px); }
+  button#launchBtn:active{ transform:translateY(1px) scale(.98); }
+
+  .finale{
+    position:absolute; inset:0; z-index:30; display:none;
+    align-items:center; justify-content:center; text-align:center; flex-direction:column; gap:14px;
+    background:rgba(0,0,0,.4);
+  }
+  .finale h1{
+    font-family:'VT323', monospace; color:var(--red); font-size:min(15vw,110px);
+    text-shadow:0 0 30px rgba(255,43,43,.9), 0 0 70px rgba(255,43,43,.5);
+    letter-spacing:6px; margin:0; animation:pulse 1s infinite alternate;
+  }
+  @keyframes pulse{ from{ transform:scale(1);} to{ transform:scale(1.04);} }
+  .finale p{ color:var(--green); font-size:18px; max-width:600px; }
+  .finale button{
+    margin-top:10px; background:transparent; border:2px solid var(--green); color:var(--green);
+    font-family:'VT323', monospace; font-size:20px; letter-spacing:2px; padding:10px 24px;
+    border-radius:4px; cursor:pointer;
+  }
+  .finale button:hover{ background:rgba(57,255,106,.12); }
+
+  .hidden{ display:none !important; }
+
+  @media (max-width:520px){
+    .titlebar .clock{ display:none; }
+    .screen{ font-size:13px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+<div class="flicker"></div>
+
+<div class="wrap">
+  <div class="terminal">
+    <div class="titlebar">
+      <div class="dot r"></div><div class="dot y"></div><div class="dot g"></div>
+      <span class="name">root@shadownet:~#</span>
+      <span class="clock" id="clock"></span>
+    </div>
+    <div class="screen" id="screen">
+      <div class="start-screen" id="startScreen">
+        <div class="glitch-title" id="glitchTitle">ROOTKIT ACCESS</div>
+        <div class="subtitle">Unauthorized penetration testing framework v6.6.1<br>Enter a target identifier to begin the intrusion sequence.</div>
+        <input id="targetName" type="text" placeholder="target name or handle" maxlength="24" />
+        <button id="launchBtn">▶ INITIATE BREACH</button>
+        <div class="subtitle" style="opacity:.5; font-size:12px;">for entertainment purposes only // no real systems are touched</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="finale" id="finale">
+  <h1>ACCESS GRANTED</h1>
+  <p id="finaleText">Just kidding. Nothing was hacked — this is a prank page. 😈</p>
+  <button id="resetBtn">RUN IT AGAIN</button>
+</div>
+
+<script>
+// ---------- Matrix rain ----------
+const canvas = document.getElementById('matrix');
+const ctx = canvas.getContext('2d');
+let w, h, columns, drops;
+const chars = "アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789ABCDEF$#%&";
+
+function resize(){
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+  const fontSize = 16;
+  columns = Math.floor(w / fontSize);
+  drops = new Array(columns).fill(0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function drawMatrix(){
+  ctx.fillStyle = 'rgba(2,6,4,0.08)';
+  ctx.fillRect(0,0,w,h);
+  ctx.fillStyle = '#39ff6a';
+  ctx.font = '16px monospace';
+  for(let i=0;i<drops.length;i++){
+    const text = chars[Math.floor(Math.random()*chars.length)];
+    ctx.fillText(text, i*16, drops[i]*16);
+    if(drops[i]*16 > h && Math.random() > 0.975) drops[i] = 0;
+    drops[i]++;
+  }
+}
+setInterval(drawMatrix, 45);
+
+// ---------- Clock ----------
+function tick(){
+  const d = new Date();
+  document.getElementById('clock').textContent = d.toTimeString().split(' ')[0] + ' UTC-SPOOFED';
+}
+setInterval(tick, 1000); tick();
+
+// ---------- Hacking sequence ----------
+const screen = document.getElementById('screen');
+const startScreen = document.getElementById('startScreen');
+const finale = document.getElementById('finale');
+const finaleText = document.getElementById('finaleText');
+
+function rnd(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+function fakeIP(){ return `${rnd(1,223)}.${rnd(0,255)}.${rnd(0,255)}.${rnd(1,254)}`; }
+function fakeHash(len=32){
+  const c = "0123456789abcdef"; let s=""; for(let i=0;i<len;i++) s+=c[rnd(0,15)]; return s;
+}
+function fakeMac(){
+  const c="0123456789ABCDEF"; let parts=[];
+  for(let i=0;i<6;i++){ parts.push(c[rnd(0,15)]+c[rnd(0,15)]); }
+  return parts.join(':');
+}
+
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+async function typeLine(html, opts={}){
+  const div = document.createElement('div');
+  div.className = 'line' + (opts.cls ? ' '+opts.cls : '');
+  div.innerHTML = html;
+  screen.appendChild(div);
+  screen.scrollTop = screen.scrollHeight;
+  await sleep(opts.delay ?? rnd(45, 140));
+  return div;
+}
+
+async function progressBar(label, ms, cls=''){
+  const row = document.createElement('div');
+  row.className = 'line bar-row ' + cls;
+  row.innerHTML = `<span style="min-width:170px;">${label}</span>
+    <div class="bar-track"><div class="bar-fill"></div></div>
+    <span class="pct">0%</span>`;
+  screen.appendChild(row);
+  screen.scrollTop = screen.scrollHeight;
+
+  const fill = row.querySelector('.bar-fill');
+  const pctEl = row.querySelector('.pct');
+  const steps = 24;
+  for(let i=1;i<=steps;i++){
+    await sleep(ms/steps);
+    const pct = Math.round((i/steps)*100);
+    fill.style.width = pct + '%';
+    pctEl.textContent = pct + '%';
+  }
+  await sleep(120);
+}
+
+async function runSequence(target){
+  const name = target && target.trim() ? target.trim() : 'UNKNOWN_TARGET';
+  screen.innerHTML = '';
+  screen.style.display = 'block';
+
+  await typeLine(`<span class="dim">[ SESSION START ${new Date().toISOString()} ]</span>`);
+  await typeLine(`> connect --target "${name}" --anon-proxy chain(7)`);
+  await sleep(300);
+  await typeLine(`<span class="dim">Resolving target signature...</span>`);
+  await typeLine(`<span class="dim">Routing through ${rnd(4,9)} relay nodes:</span>`);
+  for(let i=0;i<4;i++){
+    await typeLine(`<span class="dim">  → node[${i}] ${fakeIP()}  <span class="amber">latency ${rnd(12,180)}ms</span></span>`, {delay: rnd(120,260)});
+  }
+  await sleep(200);
+
+  await progressBar('Establishing tunnel', 1400);
+  await typeLine(`<span class="bold">TUNNEL ESTABLISHED</span> — encrypted channel <span class="dim">${fakeHash(16)}</span>`);
+  await sleep(200);
+
+  await typeLine(`> scan --target "${name}" --ports 1-65535 --stealth`);
+  await progressBar('Port scanning', 1800);
+  const openPorts = [21,22,80,135,443,3306,3389,8080].sort(()=>Math.random()-0.5).slice(0,4).sort((a,b)=>a-b);
+  await typeLine(`<span class="amber">Open ports found: ${openPorts.join(', ')}</span>`);
+  await sleep(200);
+
+  await typeLine(`> fingerprint --device`);
+  await sleep(300);
+  await typeLine(`<span class="dim">  MAC address ......... ${fakeMac()}</span>`, {delay:100});
+  await typeLine(`<span class="dim">  OS fingerprint ....... ${['Windows 11 Pro','macOS Sonoma','Ubuntu 22.04 LTS','Android 14'][rnd(0,3)]}</span>`, {delay:100});
+  await typeLine(`<span class="dim">  Firewall .............. ${['ACTIVE (bypassing)','DISABLED','MISCONFIGURED'][rnd(0,2)]}</span>`, {delay:100});
+  await sleep(200);
+
+  await typeLine(`> exploit --module cve-2024-${rnd(1000,9999)} --payload reverse_shell`);
+  await progressBar('Deploying exploit', 1600, 'amber');
+  await typeLine(`<span class="amber">Buffer overflow triggered... shellcode injected.</span>`);
+  await sleep(200);
+
+  await typeLine(`> privesc --target "${name}" --method kernel-exploit`);
+  await progressBar('Escalating privileges', 1500, 'red');
+  await typeLine(`<span class="red bold">ROOT ACCESS OBTAINED</span>`);
+  await sleep(300);
+
+  await typeLine(`> dump --tables users,contacts,photos,messages,browser_history`);
+  await progressBar('Extracting data', 2000, 'red');
+  const files = ['passwords.db','contacts.vcf','photos_2026.zip','chat_backup.db','browser_history.sqlite','wifi_keys.txt'];
+  for(const f of files){
+    await typeLine(`<span class="dim">  ↳ exfiltrated <span class="green">${f}</span> (${rnd(2,900)} ${Math.random()>0.5?'KB':'MB'})</span>`, {delay:rnd(90,200)});
+  }
+  await sleep(300);
+
+  await typeLine(`> webcam --hijack --silent`);
+  await sleep(500);
+  await typeLine(`<span class="red">Camera feed intercepted. Recording...</span>`);
+  await sleep(700);
+
+  await typeLine(`<span class="dim">──────────────────────────────</span>`);
+  await typeLine(`<span class="bold">All systems compromised. Covering tracks...</span>`);
+  await progressBar('Wiping logs', 1200);
+  await sleep(400);
+
+  finaleText.textContent = `Relax, ${name} — nothing was actually hacked. This whole thing is a prank page. 😈`;
+  finale.style.display = 'flex';
+}
+
+document.getElementById('launchBtn').addEventListener('click', () => {
+  const val = document.getElementById('targetName').value;
+  runSequence(val);
+});
+document.getElementById('targetName').addEventListener('keydown', (e) => {
+  if(e.key === 'Enter') document.getElementById('launchBtn').click();
+});
+document.getElementById('resetBtn').addEventListener('click', () => {
+  finale.style.display = 'none';
+  screen.innerHTML = '';
+  const clone = startScreen.cloneNode(true);
+  screen.appendChild(clone);
+  document.getElementById('launchBtn').addEventListener('click', () => {
+    runSequence(document.getElementById('targetName').value);
+  });
+  document.getElementById('targetName').addEventListener('keydown', (e) => {
+    if(e.key === 'Enter') document.getElementById('launchBtn').click();
+  });
+});
+</script>
+</body>
+</html>
